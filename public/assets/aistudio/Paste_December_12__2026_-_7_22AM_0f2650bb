@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blueprint Resize Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle high-contrast drafting grid */
+    .drafting-bg {
+      background-color: #dbe3ee;
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .drafting-bg {
+        background-color: #070d19;
+        background-image:
+          linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+      }
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="drafting-bg min-h-screen flex items-center justify-center p-1 text-slate-900 dark:text-slate-100 antialiased selection:bg-blue-600 selection:text-white text-[10px]">
+  <!-- Tiny Quarter-Size Micro-Toolbar Calculator -->
+  <main class="w-full max-w-[260px] bg-white dark:bg-slate-900 rounded border border-slate-300 dark:border-slate-700 shadow overflow-hidden leading-none">
+    <!-- Mini Header -->
+    <header class="flex items-center justify-between px-1.5 py-0.5 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-700">
+      <div class="flex items-center gap-1">
+        <span class="font-mono text-[8px] font-bold bg-blue-600 px-0.5 rounded">📐</span>
+        <h1 class="text-[9px] font-bold tracking-tight">Blueprint Scale</h1>
+        <span id="curRatioBadge" class="text-[8px] font-mono text-slate-400">2:3</span>
+      </div>
+      <div class="flex items-center gap-0.5">
+        <div role="group" aria-label="Units" class="inline-flex rounded bg-slate-800 p-px border border-slate-700">
+          <button type="button" data-unit="in" class="unit-btn px-1 py-0 text-[8px] font-mono font-bold rounded bg-blue-600 text-white cursor-pointer">in</button>
+          <button type="button" data-unit="cm" class="unit-btn px-1 py-0 text-[8px] font-mono font-bold rounded text-slate-300 hover:text-white cursor-pointer">cm</button>
+          <button type="button" data-unit="mm" class="unit-btn px-1 py-0 text-[8px] font-mono font-bold rounded text-slate-300 hover:text-white cursor-pointer">mm</button>
+        </div>
+        <button id="toggleWallHelperBtn" type="button" title="Find scale from wall" class="px-1 py-0 rounded text-[8px] font-mono font-bold bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700 cursor-pointer">
+          Wall
+        </button>
+        <button id="resetBtn" type="button" title="Reset" class="px-1 py-0 rounded text-[8px] font-mono font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">
+          ↺
+        </button>
+      </div>
+    </header>
+
+    <!-- Validation Error Bar -->
+    <div id="errorBar" class="hidden px-1.5 py-0.5 bg-rose-600 text-white text-[8px] font-semibold"></div>
+
+    <div class="p-1 space-y-1">
+      <!-- Line 1: Preset + W x H + Old Scale -->
+      <div class="flex items-center gap-0.5">
+        <select id="curPresetSelect" aria-label="Current Sheet Preset" class="w-10 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-0.5 py-0.5 font-mono text-[9px] font-bold cursor-pointer">
+          <option value="CUSTOM">—</option>
+          <option value="ARCH_A">A</option>
+          <option value="ARCH_B">B</option>
+          <option value="ARCH_C">C</option>
+          <option value="ARCH_D" selected>D</option>
+          <option value="ARCH_E">E</option>
+          <option value="ISO_A1">A1</option>
+          <option value="ISO_A0">A0</option>
+        </select>
+        <input id="curW" type="number" step="any" min="0.0001" value="24" title="Current Width" class="w-10 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0.5 font-mono text-[9px] font-bold text-center focus:outline-none focus:ring-1 focus:ring-blue-600" />
+        <span class="font-mono text-[8px] text-slate-400">×</span>
+        <input id="curH" type="number" step="any" min="0.0001" value="36" title="Current Height" class="w-10 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0.5 font-mono text-[9px] font-bold text-center focus:outline-none focus:ring-1 focus:ring-blue-600" />
+        <span class="u-lbl text-[8px] font-mono text-slate-400">in</span>
+        <input
+          id="oldScale"
+          type="text"
+          value='1/4" = 1&#39;-0"'
+          title="Current Scale"
+          placeholder="1:48"
+          class="flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0.5 font-mono text-[9px] font-bold focus:outline-none focus:ring-1 focus:ring-blue-600"
+        />
+      </div>
+
+      <!-- Optional 1-line Wall Helper -->
+      <div id="wallHelperRow" class="hidden flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-0.5 rounded border border-slate-200 dark:border-slate-700">
+        <input id="wallRealVal" type="number" step="any" min="0.0001" value="10" title="Real wall (ft)" class="w-11 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-0 font-mono text-[8px] font-bold" />
+        <span class="text-[8px] font-mono text-slate-400">ft=</span>
+        <input id="wallPaperVal" type="number" step="any" min="0.0001" value="2.5" title="Measured on page" class="w-11 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-0 font-mono text-[8px] font-bold" />
+        <span class="u-lbl text-[8px] font-mono text-slate-400">in</span>
+        <button id="applyWallScaleBtn" type="button" class="ml-auto px-1.5 py-0.5 rounded bg-slate-800 hover:bg-blue-700 text-white text-[8px] font-mono font-bold cursor-pointer">
+          Set <span id="wallHelperPreview">1:48</span>
+        </button>
+      </div>
+
+      <!-- Line 2: Goal Toggle + Target + Sheet/Roll -->
+      <div class="flex items-center gap-0.5">
+        <div class="inline-flex rounded bg-slate-200 dark:bg-slate-800 p-px shrink-0">
+          <button type="button" data-goal="scale" class="goal-btn px-1 py-0 rounded text-[8px] font-bold bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 cursor-pointer">Scl</button>
+          <button type="button" data-goal="width" class="goal-btn px-1 py-0 rounded text-[8px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">W</button>
+        </div>
+        <div id="goalScaleBox" class="flex-1 min-w-0">
+          <input
+            id="newScale"
+            type="text"
+            value='1/2" = 1&#39;-0"'
+            title="Target Scale"
+            placeholder="1:10"
+            class="w-full rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0.5 font-mono text-[9px] font-bold focus:outline-none focus:ring-1 focus:ring-blue-600"
+          />
+          <span id="newScaleReadout" class="sr-only">1:24</span>
+        </div>
+        <div id="goalWidthBox" class="hidden flex-1 min-w-0 relative">
+          <input
+            id="targetWidth"
+            type="number"
+            step="any"
+            min="0.0001"
+            value="28"
+            title="Target Width"
+            class="w-full rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-1 pr-3.5 py-0.5 font-mono text-[9px] font-bold focus:outline-none focus:ring-1 focus:ring-blue-600"
+          />
+          <span class="u-lbl absolute right-1 top-1/2 -translate-y-1/2 text-[8px] font-mono text-slate-400">in</span>
+        </div>
+        <select
+          id="paperSelect"
+          aria-label="Target Sheet or Roll"
+          class="w-[74px] shrink-0 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-0.5 py-0.5 font-mono text-[9px] font-semibold focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+        >
+          <option value="ARCH_A">ARCH A</option>
+          <option value="ARCH_B">ARCH B</option>
+          <option value="ARCH_C">ARCH C</option>
+          <option value="ARCH_D">ARCH D</option>
+          <option value="ARCH_E" selected>ARCH E</option>
+          <option value="ROLL_24">24" Roll</option>
+          <option value="ROLL_36">36" Roll</option>
+          <option value="ROLL_42">42" Roll</option>
+          <option value="CUSTOM">Custom</option>
+        </select>
+      </div>
+
+      <!-- Optional 1-line Custom Sheet WxH -->
+      <div id="customPaperBox" class="hidden flex items-center gap-1">
+        <span class="text-[8px] font-mono text-slate-400">Sheet:</span>
+        <input id="customPaperW" type="number" step="any" min="0.0001" value="36" aria-label="Custom paper width" class="w-12 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0 font-mono text-[9px] font-bold" />
+        <span class="text-[8px] font-mono text-slate-400">×</span>
+        <input id="customPaperH" type="number" step="any" min="0.0001" value="48" aria-label="Custom paper height" class="w-12 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1 py-0 font-mono text-[9px] font-bold" />
+        <span class="u-lbl text-[8px] font-mono text-slate-400">in</span>
+      </div>
+
+      <!-- Line 3: Compact Result + Fit Status -->
+      <div id="resultBox" class="rounded bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 p-1 space-y-0.5">
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1 bg-blue-700 dark:bg-blue-600 text-white rounded px-1.5 py-0.5">
+            <span id="outPercent" class="font-mono text-[11px] font-bold">200.0%</span>
+            <span id="outMult" class="font-mono text-[8px] text-blue-100">2x</span>
+            <button id="copyPctBtn" type="button" class="px-1 py-0 rounded bg-blue-950/70 hover:bg-blue-950 text-[8px] font-mono font-bold cursor-pointer">
+              Copy
+            </button>
+          </div>
+          <div class="text-right">
+            <div id="outNewSize" class="font-mono text-[10px] font-bold text-slate-900 dark:text-white">48 × 72 in</div>
+            <div class="font-mono text-[8px] text-slate-500 dark:text-slate-400">
+              <span id="oldScaleReadout" class="hidden">1:48</span>
+              <span id="outNewScale" class="font-semibold text-slate-700 dark:text-slate-200">1:24</span>
+              <span id="outNewScaleSub" class="text-blue-600 dark:text-blue-400 ml-0.5">1/2"=1'</span>
+              <span id="outMathLine" class="hidden"></span>
+            </div>
+          </div>
+        </div>
+        <div id="paperCompareBox" class="rounded px-1 py-0.5 border text-[8px] leading-tight">
+          <div id="paperCompareHeadline" class="font-bold"></div>
+          <div id="paperCompareMath" class="font-mono text-[8px] opacity-90"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Blueprint Resize Calculator
+     * Compact micro-widget with orientation-aware sheet & roll checks.
+     */
+    (function () {
+      // Conversion factors to inches
+      const TO_IN = { in: 1, cm: 1 / 2.54, mm: 1 / 25.4 };
+      const FROM_IN = { in: 1, cm: 2.54, mm: 25.4 };
+      const REAL_TO_IN = { in: 1, ft: 12, cm: 1 / 2.54, mm: 1 / 25.4, m: 100 / 2.54 };
+
+      // Standard sheet & roll dimensions stored in inches
+      const PRESETS = {
+        ARCH_A: { label: 'ARCH A', wIn: 9, hIn: 12, roll: false },
+        ARCH_B: { label: 'ARCH B', wIn: 12, hIn: 18, roll: false },
+        ARCH_C: { label: 'ARCH C', wIn: 18, hIn: 24, roll: false },
+        ARCH_D: { label: 'ARCH D', wIn: 24, hIn: 36, roll: false },
+        ARCH_E: { label: 'ARCH E', wIn: 36, hIn: 48, roll: false },
+        ISO_A1: { label: 'A1', wIn: 594 / 25.4, hIn: 841 / 25.4, roll: false },
+        ISO_A0: { label: 'A0', wIn: 841 / 25.4, hIn: 1189 / 25.4, roll: false },
+        ROLL_24: { label: '24" Roll', wIn: 24, hIn: Infinity, roll: true },
+        ROLL_36: { label: '36" Roll', wIn: 36, hIn: Infinity, roll: true },
+        ROLL_42: { label: '42" Roll', wIn: 42, hIn: Infinity, roll: true }
+      };
+
+      const IMPERIAL_SCALES = [
+        { label: '3"=1\'', denom: 4 },
+        { label: '1-1/2"=1\'', denom: 8 },
+        { label: '1"=1\'', denom: 12 },
+        { label: '3/4"=1\'', denom: 16 },
+        { label: '1/2"=1\'', denom: 24 },
+        { label: '3/8"=1\'', denom: 32 },
+        { label: '1/4"=1\'', denom: 48 },
+        { label: '3/16"=1\'', denom: 64 },
+        { label: '1/8"=1\'', denom: 96 },
+        { label: '3/32"=1\'', denom: 128 },
+        { label: '1/16"=1\'', denom: 192 }
+      ];
+
+      const el = {
+        unitBtns: Array.from(document.querySelectorAll('.unit-btn')),
+        resetBtn: document.getElementById('resetBtn'),
+        errorBar: document.getElementById('errorBar'),
+        curPresetSelect: document.getElementById('curPresetSelect'),
+        curRatioBadge: document.getElementById('curRatioBadge'),
+        curW: document.getElementById('curW'),
+        curH: document.getElementById('curH'),
+        oldScale: document.getElementById('oldScale'),
+        oldScaleReadout: document.getElementById('oldScaleReadout'),
+        wallRealVal: document.getElementById('wallRealVal'),
+        wallPaperVal: document.getElementById('wallPaperVal'),
+        wallHelperPreview: document.getElementById('wallHelperPreview'),
+        applyWallScaleBtn: document.getElementById('applyWallScaleBtn'),
+        goalBtns: Array.from(document.querySelectorAll('.goal-btn')),
+        goalScaleBox: document.getElementById('goalScaleBox'),
+        goalWidthBox: document.getElementById('goalWidthBox'),
+        newScale: document.getElementById('newScale'),
+        newScaleReadout: document.getElementById('newScaleReadout'),
+        targetWidth: document.getElementById('targetWidth'),
+        paperSelect: document.getElementById('paperSelect'),
+        customPaperBox: document.getElementById('customPaperBox'),
+        customPaperW: document.getElementById('customPaperW'),
+        customPaperH: document.getElementById('customPaperH'),
+        outPercent: document.getElementById('outPercent'),
+        outMult: document.getElementById('outMult'),
+        copyPctBtn: document.getElementById('copyPctBtn'),
+        outNewSize: document.getElementById('outNewSize'),
+        outMathLine: document.getElementById('outMathLine'),
+        outNewScale: document.getElementById('outNewScale'),
+        outNewScaleSub: document.getElementById('outNewScaleSub'),
+        paperCompareBox: document.getElementById('paperCompareBox'),
+        paperCompareHeadline: document.getElementById('paperCompareHeadline'),
+        paperCompareMath: document.getElementById('paperCompareMath')
+      };
+
+      let unit = 'in';
+      let goalMode = 'scale';
+      let latestPctStr = '200.0%';
+
+      function fmt(n, dec = 2) {
+        if (!Number.isFinite(n)) return '—';
+        const p = Math.pow(10, dec);
+        const r = Math.round(n * p) / p;
+        return Number.isInteger(r) ? String(r) : r.toFixed(dec).replace(/\.?0+$/, '');
+      }
+
+      function gcd(a, b) {
+        let x = Math.round(a);
+        let y = Math.round(b);
+        while (y) {
+          const t = y;
+          y = x % y;
+          x = t;
+        }
+        return x || 1;
+      }
+
+      function formatRatioBadge(w, h) {
+        if (!(w > 0 && h > 0)) return '';
+        const sW = Math.round(w * 100);
+        const sH = Math.round(h * 100);
+        const g = gcd(sW, sH);
+        const rw = sW / g;
+        const rh = sH / g;
+        if (rw <= 50 && rh <= 50) return `Ratio ${rw}:${rh}`;
+        return `Ratio 1:${fmt(h / w, 2)}`;
+      }
+
+      function parseFrac(str) {
+        const s = str.trim();
+        const mix = s.match(/^(\d+)\s*-\s*(\d+)\s*\/\s*(\d+)$/);
+        if (mix) return parseFloat(mix[1]) + parseFloat(mix[2]) / parseFloat(mix[3]);
+        const frac = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+        if (frac) return parseFloat(frac[1]) / parseFloat(frac[2]);
+        const num = parseFloat(s);
+        return Number.isFinite(num) && num > 0 ? num : NaN;
+      }
+
+      function parseRealSideToInches(rawRight) {
+        // Normalize smart quotes and whitespace
+        const s = rawRight
+          .replace(/[’′]/g, "'")
+          .replace(/[”″]/g, '"')
+          .trim();
+        if (!s) return NaN;
+
+        // Feet and optional inches: e.g. 1'-0", 1'-6", 1', 2'-3 1/2"
+        const ftMatch = s.match(/^(\d+(?:\.\d+)?)\s*'\s*(?:-\s*)?(.*)$/);
+        if (ftMatch) {
+          const feet = parseFloat(ftMatch[1]);
+          if (!(feet >= 0)) return NaN;
+          const rem = ftMatch[2].replace(/"/g, '').trim();
+          const inches = rem ? parseFrac(rem) : 0;
+          if (!Number.isFinite(inches) || inches < 0) return NaN;
+          const totalIn = feet * 12 + inches;
+          return totalIn > 0 ? totalIn : NaN;
+        }
+
+        // Plain inches or fraction/number: e.g. 12", 12, 1/2"
+        const noQuote = s.replace(/"/g, '').trim();
+        return parseFrac(noQuote);
+      }
+
+      // Returns denominator N such that 1 drawing unit = N real units (e.g. 1:48 -> 48)
+      function parseScale(raw) {
+        const cleaned = (raw || '')
+          .replace(/[’′]/g, "'")
+          .replace(/[”″]/g, '"')
+          .trim();
+        if (!cleaned) return NaN;
+
+        if (cleaned.includes('=')) {
+          const parts = cleaned.split('=');
+          if (parts.length !== 2) return NaN;
+          const leftStr = parts[0].replace(/"|in\.?/gi, '').trim();
+          const leftIn = parseFrac(leftStr);
+          if (!(leftIn > 0)) return NaN;
+
+          const rightIn = parseRealSideToInches(parts[1]);
+          if (!(rightIn > 0)) return NaN;
+
+          return rightIn / leftIn;
+        }
+
+        if (cleaned.includes(':') || cleaned.includes('/')) {
+          // Ratio like 1:20 or 1:48, or fraction like 1/48 (not 1/4" = ...)
+          const colonParts = cleaned.split(':');
+          if (colonParts.length === 2) {
+            const a = parseFloat(colonParts[0]);
+            const b = parseFloat(colonParts[1]);
+            if (a > 0 && b > 0) return b / a;
+            return NaN;
+          }
+          const f = parseFrac(cleaned);
+          if (f > 0 && f < 1) return 1 / f;
+          if (f >= 1) return f;
+          return NaN;
+        }
+
+        const n = parseFloat(cleaned);
+        return n > 0 ? n : NaN;
+      }
+
+      function nearestImperial(denom) {
+        if (!Number.isFinite(denom) || denom <= 0) return '';
+        let best = IMPERIAL_SCALES[0];
+        let bestDiff = Math.abs(denom - best.denom) / best.denom;
+        for (const s of IMPERIAL_SCALES) {
+          const diff = Math.abs(denom - s.denom) / s.denom;
+          if (diff < bestDiff) {
+            best = s;
+            bestDiff = diff;
+          }
+        }
+        if (bestDiff < 0.002) return best.label;
+        if (bestDiff < 0.05) return `≈ ${best.label}`;
+        return '';
+      }
+
+      function setUnit(nextUnit) {
+        if (nextUnit === unit) return;
+        const factor = FROM_IN[nextUnit] / FROM_IN[unit];
+
+        [el.curW, el.curH, el.wallPaperVal, el.targetWidth, el.customPaperW, el.customPaperH].forEach((inp) => {
+          const v = parseFloat(inp.value);
+          if (Number.isFinite(v) && v > 0) {
+            inp.value = fmt(v * factor, nextUnit === 'mm' ? 1 : 2);
+          }
+        });
+
+        unit = nextUnit;
+        el.unitBtns.forEach((b) => {
+          const active = b.dataset.unit === unit;
+          b.classList.toggle('bg-blue-600', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('text-slate-300', !active);
+        });
+        document.querySelectorAll('.u-lbl').forEach((lbl) => {
+          lbl.textContent = unit;
+        });
+        updateWallPreview();
+        calculate();
+      }
+
+      function setGoal(nextGoal) {
+        goalMode = nextGoal;
+        el.goalBtns.forEach((b) => {
+          const active = b.dataset.goal === goalMode;
+          b.classList.toggle('bg-white', active);
+          b.classList.toggle('dark:bg-slate-900', active);
+          b.classList.toggle('text-blue-700', active);
+          b.classList.toggle('dark:text-blue-300', active);
+          b.classList.toggle('text-slate-600', !active);
+          b.classList.toggle('dark:text-slate-300', !active);
+        });
+        el.goalScaleBox.classList.toggle('hidden', goalMode !== 'scale');
+        el.goalWidthBox.classList.toggle('hidden', goalMode !== 'width');
+        calculate();
+      }
+
+      function computeWallScaleDenom() {
+        const realV = parseFloat(el.wallRealVal.value);
+        const paperV = parseFloat(el.wallPaperVal.value);
+        if (!(realV > 0 && paperV > 0)) return NaN;
+        const realIn = realV * REAL_TO_IN.ft;
+        const paperIn = paperV * TO_IN[unit];
+        return realIn / paperIn;
+      }
+
+      function updateWallPreview() {
+        const d = computeWallScaleDenom();
+        el.wallHelperPreview.textContent = Number.isFinite(d) && d > 0 ? `1:${fmt(d, 2)}` : '?';
+      }
+
+      function highlightCurPreset(key) {
+        if (el.curPresetSelect) {
+          el.curPresetSelect.value = key || 'CUSTOM';
+        }
+      }
+
+      function showError(msg) {
+        el.errorBar.textContent = msg;
+        el.errorBar.classList.remove('hidden');
+      }
+
+      function hideError() {
+        el.errorBar.classList.add('hidden');
+      }
+
+      function calculate() {
+        const curW = parseFloat(el.curW.value);
+        const curH = parseFloat(el.curH.value);
+        const oldDenom = parseScale(el.oldScale.value);
+
+        el.curRatioBadge.textContent = formatRatioBadge(curW, curH);
+        el.oldScaleReadout.textContent = Number.isFinite(oldDenom)
+          ? `1:${fmt(oldDenom, 2)} (1 ${unit} = ${fmt(oldDenom, 2)} ${unit})`
+          : 'Invalid scale';
+
+        if (!(curW > 0 && curH > 0)) {
+          showError('Enter valid positive Width and Height for the current blueprint.');
+          return;
+        }
+        if (!(oldDenom > 0)) {
+          showError('Enter a valid Current Scale (e.g., 1:20, 1:48, or 1/4" = 1\'-0").');
+          return;
+        }
+
+        let mult = 1;
+        let newDenom = oldDenom;
+
+        if (goalMode === 'scale') {
+          newDenom = parseScale(el.newScale.value);
+          el.newScaleReadout.textContent = Number.isFinite(newDenom) ? `1:${fmt(newDenom, 2)}` : 'Invalid';
+          if (!(newDenom > 0)) {
+            showError('Enter a valid Target Scale (e.g., 1:10 or 1/2" = 1\'-0").');
+            return;
+          }
+          mult = oldDenom / newDenom;
+        } else {
+          const tW = parseFloat(el.targetWidth.value);
+          if (!(tW > 0)) {
+            showError('Enter a valid positive Target Width.');
+            return;
+          }
+          mult = tW / curW;
+          newDenom = oldDenom / mult;
+        }
+
+        hideError();
+
+        const newW = curW * mult;
+        const newH = curH * mult;
+        const pct = mult * 100;
+        latestPctStr = `${pct.toFixed(1)}%`;
+
+        el.outPercent.textContent = latestPctStr;
+        el.outMult.textContent = `(${fmt(mult, 2)}x)`;
+        el.outNewSize.textContent = `${fmt(newW, 2)} × ${fmt(newH, 2)} ${unit}`;
+        el.outMathLine.textContent = `${fmt(curW, 2)}×${fmt(mult, 2)} × ${fmt(curH, 2)}×${fmt(mult, 2)}`;
+        el.outNewScale.textContent = `1:${fmt(newDenom, 2)}`;
+        el.outNewScaleSub.textContent = nearestImperial(newDenom);
+
+        // Paper / Roll comparison checking normal (w x h) and rotated 90 deg (h x w)
+        const pKey = el.paperSelect.value;
+        el.customPaperBox.classList.toggle('hidden', pKey !== 'CUSTOM');
+
+        const eps = 1e-4;
+        const nWStr = fmt(newW, 2);
+        const nHStr = fmt(newH, 2);
+
+        function evaluateSheet(sheetW, sheetH, sheetName) {
+          const normalFits = newW <= sheetW + eps && newH <= sheetH + eps;
+          const rotatedFits = newH <= sheetW + eps && newW <= sheetH + eps;
+
+          if (normalFits || rotatedFits) {
+            const rotNote = !normalFits && rotatedFits ? ' (rotated 90°)' : '';
+            el.paperCompareBox.className = 'rounded-md px-2.5 py-1.5 border text-xs space-y-0.5 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200';
+            el.paperCompareHeadline.textContent = `Fits ${sheetName} (${fmt(sheetW, 1)} × ${fmt(sheetH, 1)} ${unit})${rotNote}`;
+            el.paperCompareMath.textContent = `Drawing ${nWStr} × ${nHStr} ${unit} fits within ${fmt(sheetW, 1)} × ${fmt(sheetH, 1)} ${unit}.`;
+            return;
+          }
+
+          // Neither orientation fits: pick orientation with smaller max excess to report clearly
+          const normOverW = Math.max(0, newW - sheetW);
+          const normOverH = Math.max(0, newH - sheetH);
+          const normMax = Math.max(normOverW, normOverH);
+
+          const rotOverW = Math.max(0, newH - sheetW);
+          const rotOverH = Math.max(0, newW - sheetH);
+          const rotMax = Math.max(rotOverW, rotOverH);
+
+          const useRotated = rotMax < normMax;
+          const dW = useRotated ? newH : newW;
+          const dH = useRotated ? newW : newH;
+          const overW = useRotated ? rotOverW : normOverW;
+          const overH = useRotated ? rotOverH : normOverH;
+
+          const issues = [];
+          if (overW > eps) issues.push(`${fmt(dW, 2)} vs ${fmt(sheetW, 1)} ${unit} (+${fmt(overW, 2)} over)`);
+          if (overH > eps) issues.push(`${fmt(dH, 2)} vs ${fmt(sheetH, 1)} ${unit} (+${fmt(overH, 2)} over)`);
+
+          el.paperCompareBox.className = 'rounded-md px-2.5 py-1.5 border text-xs space-y-0.5 bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-950 dark:text-rose-200';
+          el.paperCompareHeadline.textContent = `Too large for ${sheetName} (${fmt(sheetW, 1)} × ${fmt(sheetH, 1)} ${unit})${useRotated ? ' even rotated 90°' : ''}`;
+          el.paperCompareMath.textContent = `Drawing ${fmt(dW, 2)} × ${fmt(dH, 2)} ${unit}: ${issues.join(' and ')}.`;
+        }
+
+        if (pKey === 'CUSTOM') {
+          const pw = parseFloat(el.customPaperW.value);
+          const ph = parseFloat(el.customPaperH.value);
+          if (!(pw > 0 && ph > 0)) {
+            el.paperCompareBox.className = 'rounded-md px-2.5 py-1.5 border text-xs bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200';
+            el.paperCompareHeadline.textContent = 'Enter custom paper width and height';
+            el.paperCompareMath.textContent = '';
+            return;
+          }
+          evaluateSheet(pw, ph, 'Custom');
+          return;
+        }
+
+        const preset = PRESETS[pKey];
+        if (preset.roll) {
+          const rollW = preset.wIn * FROM_IN[unit];
+          const minSide = Math.min(newW, newH);
+          const maxSide = Math.max(newW, newH);
+
+          if (minSide <= rollW + eps) {
+            const feedSide = newW <= rollW + eps ? newW : newH;
+            const cutSide = newW <= rollW + eps ? newH : newW;
+            const rotNote = newW > rollW + eps ? ' (rotated 90° onto roll)' : '';
+            el.paperCompareBox.className = 'rounded-md px-2.5 py-1.5 border text-xs space-y-0.5 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200';
+            el.paperCompareHeadline.textContent = `Fits ${preset.label} — feeds ${fmt(feedSide, 2)} ${unit}, cuts ${fmt(cutSide, 2)} ${unit}${rotNote}`;
+            el.paperCompareMath.textContent = `Min side ${fmt(minSide, 2)} ${unit} ≤ ${fmt(rollW, 1)} ${unit} roll width; plotter cuts ${fmt(maxSide, 2)} ${unit} length.`;
+          } else {
+            const overRoll = minSide - rollW;
+            el.paperCompareBox.className = 'rounded-md px-2.5 py-1.5 border text-xs space-y-0.5 bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-950 dark:text-rose-200';
+            el.paperCompareHeadline.textContent = `Too wide for ${preset.label} — even smallest side (${fmt(minSide, 2)} ${unit}) exceeds ${fmt(rollW, 1)} ${unit} roll by ${fmt(overRoll, 2)} ${unit}`;
+            el.paperCompareMath.textContent = `Drawing ${nWStr} × ${nHStr} ${unit} has min dimension ${fmt(minSide, 2)} ${unit} > ${fmt(rollW, 1)} ${unit} roll width.`;
+          }
+          return;
+        }
+
+        const sheetW = preset.wIn * FROM_IN[unit];
+        const sheetH = preset.hIn * FROM_IN[unit];
+        evaluateSheet(sheetW, sheetH, preset.label);
+      }
+
+      // Event bindings
+      el.unitBtns.forEach((btn) => btn.addEventListener('click', () => setUnit(btn.dataset.unit)));
+
+      if (el.curPresetSelect) {
+        el.curPresetSelect.addEventListener('change', () => {
+          const p = PRESETS[el.curPresetSelect.value];
+          if (!p) return;
+          el.curW.value = fmt(p.wIn * FROM_IN[unit], unit === 'mm' ? 0 : 2);
+          el.curH.value = fmt(p.hIn * FROM_IN[unit], unit === 'mm' ? 0 : 2);
+          calculate();
+        });
+      }
+
+      [el.curW, el.curH].forEach((inp) => {
+        inp.addEventListener('input', () => {
+          highlightCurPreset(null);
+          calculate();
+        });
+      });
+
+      [el.oldScale, el.newScale, el.targetWidth, el.paperSelect, el.customPaperW, el.customPaperH].forEach((inp) => {
+        inp.addEventListener('input', calculate);
+        inp.addEventListener('change', calculate);
+      });
+
+      el.goalBtns.forEach((btn) => btn.addEventListener('click', () => setGoal(btn.dataset.goal)));
+
+      [el.wallRealVal, el.wallPaperVal].forEach((inp) => {
+        inp.addEventListener('input', updateWallPreview);
+      });
+
+      el.applyWallScaleBtn.addEventListener('click', () => {
+        const d = computeWallScaleDenom();
+        if (d > 0) {
+          el.oldScale.value = `1:${fmt(d, 2)}`;
+          calculate();
+        }
+      });
+
+      const toggleWallBtn = document.getElementById('toggleWallHelperBtn');
+      const wallHelperRow = document.getElementById('wallHelperRow');
+      if (toggleWallBtn && wallHelperRow) {
+        toggleWallBtn.addEventListener('click', () => {
+          wallHelperRow.classList.toggle('hidden');
+        });
+      }
+
+      el.copyPctBtn.addEventListener('click', () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = latestPctStr;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          el.copyPctBtn.textContent = '✓';
+          setTimeout(() => { el.copyPctBtn.textContent = 'Copy'; }, 1200);
+        } catch (err) {
+          el.copyPctBtn.textContent = 'Copy';
+        }
+      });
+
+      el.resetBtn.addEventListener('click', () => {
+        unit = 'in';
+        el.unitBtns.forEach((b) => {
+          const active = b.dataset.unit === 'in';
+          b.classList.toggle('bg-blue-600', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('text-slate-300', !active);
+        });
+        document.querySelectorAll('.u-lbl').forEach((lbl) => { lbl.textContent = 'in'; });
+        el.curW.value = '24';
+        el.curH.value = '36';
+        highlightCurPreset('ARCH_D');
+        el.oldScale.value = '1/4" = 1\'-0"';
+        el.wallRealVal.value = '10';
+        el.wallPaperVal.value = '2.5';
+        el.newScale.value = '1/2" = 1\'-0"';
+        el.targetWidth.value = '28';
+        el.paperSelect.value = 'ARCH_E';
+        el.customPaperW.value = '36';
+        el.customPaperH.value = '48';
+        updateWallPreview();
+        setGoal('scale');
+      });
+
+      updateWallPreview();
+      calculate();
+    })();
+  </script>
+</body>
+</html>

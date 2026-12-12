@@ -1,0 +1,6 @@
+{
+  "name": "Bookmarklet Studio AI",
+  "description": "Create, customize, and test powerful JavaScript bookmarklets with AI assistance, pre-built utility scripts, and drag-and-drop installer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
