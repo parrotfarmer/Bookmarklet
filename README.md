@@ -1,4 +1,4 @@
-# Blueprint Scale Bookmarklet
+# Angela's Bookmarklet
 
 A compact architectural blueprint resize and scale calculator that can be dragged straight to your browser's bookmarks bar and launched as a floating widget on any webpage.
 
@@ -23,7 +23,7 @@ A compact architectural blueprint resize and scale calculator that can be dragge
    ```
 2. In your GitHub repository, open **Settings → Pages**.
 3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. The included workflow (`.github/workflows/deploy.yml`) will automatically build and publish the static site (`dist/`) so anyone can visit your GitHub Pages URL and drag the **📐 Blueprint Scale** bookmarklet to their bookmarks bar.
+4. The included workflow (`.github/workflows/deploy.yml`) will automatically build and publish the static site (`dist/`) so anyone can visit your GitHub Pages URL and drag the **📐 Angela's Calculator** bookmarklet to their bookmarks bar.
 
 ## Local Development
 
